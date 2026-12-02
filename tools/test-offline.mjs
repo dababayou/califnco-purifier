@@ -66,14 +66,16 @@ test('parseArgs', () => {
 });
 
 test('generate-images --dry-run prints prompts and needs no credentials', () => {
-  const r = spawnSync(process.execPath, ['generate-images.mjs', '--dry-run', '--limit', '2'], {
+  const r = spawnSync(process.execPath, [
+    'generate-images.mjs', '--dry-run', '--regen', 'aquanova-crystal-ro-uv-water-purifier-8l',
+  ], {
     cwd: here,
     encoding: 'utf8',
     env: { ...process.env, HF_TOKEN: '', CLOUDINARY_CLOUD_NAME: '', CLOUDINARY_UPLOAD_PRESET: '' },
   });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Professional studio product photo of AquaNova Crystal/);
-  assert.match(r.stdout, /2 to generate/);
+  assert.match(r.stdout, /1 to generate/);
 });
 
 test('seed --dry-run needs no credentials', () => {

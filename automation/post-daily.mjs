@@ -5,7 +5,7 @@
 //
 // Steps: pick product, write caption, generate image, publish to Instagram, record in Firestore.
 // Any failure exits with a non-zero code so the GitHub Action turns red.
-import { env, log } from './lib/env.mjs';
+import { env, log, requireEnv } from './lib/env.mjs';
 import { generatePost, buildFinalText } from './lib/ai.mjs';
 import { generateSceneImage } from './lib/image.mjs';
 import { uploadImage, socialPublicId, verifyDeliveryUrl } from './lib/cloudinary.mjs';
@@ -16,6 +16,13 @@ const dryRun = process.argv.includes('--dry-run') || ['1', 'true'].includes(env(
 
 async function main() {
   log('start', dryRun ? 'DRY RUN: nothing will be published or saved' : 'live run');
+  requireEnv('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_UPLOAD_PRESET');
+  if (!dryRun) {
+    requireEnv('IG_USER_ID', 'IG_ACCESS_TOKEN');
+    if (!env('GROQ_API_KEY') && !env('GEMINI_API_KEY')) {
+      throw new Error('Set GROQ_API_KEY or GEMINI_API_KEY for a live AI-generated post');
+    }
+  }
 
   // a. pick the product
   let firebase = null;
@@ -34,6 +41,9 @@ async function main() {
 
   // b. caption and hashtags
   const post = await generatePost(product);
+  if (!dryRun && post.source === 'template') {
+    throw new Error('Caption providers failed. No Instagram post was published.');
+  }
   const finalText = buildFinalText(post.caption, post.hashtags);
   log('caption', `source=${post.source}, ${finalText.length} characters`);
 

@@ -1,6 +1,6 @@
 # automation
 
-Two scripts, plain Node 20+ ES modules, one dependency (`firebase-admin`).
+Two scripts, plain Node ES modules, one dependency (`firebase-admin`). The workflow uses Node 24.
 
 - `post-daily.mjs`: picks a product, writes a caption, generates a lifestyle image and posts it to Instagram. Runs every day from GitHub Actions.
 - `waha-status.mjs`: the WhatsApp Status bonus. Re-posts the latest Instagram post as a WhatsApp Status through a local WAHA container.
@@ -14,8 +14,8 @@ Two scripts, plain Node 20+ ES modules, one dependency (`firebase-admin`).
 ## How a run works
 
 1. Pick the product with the oldest `lastPostedAt` (never posted counts as oldest, ties go to the lowest `sortIndex`). `POST_PRODUCT_ID` forces one.
-2. Caption and hashtags: Groq, then Gemini, then a built-in template. The run never fails because of the LLM.
-3. Image: Hugging Face if `HF_TOKEN` is set, otherwise Pollinations. Uploaded to Cloudinary as `social/<productId>-<yyyymmdd>` and delivered as a 1080x1080 JPEG through a URL transformation.
+2. Caption and hashtags: Groq, then Gemini. A dry run can use a template to check the remaining steps.
+3. Image: Hugging Face if `HF_TOKEN` is set, otherwise Pollinations with `POLLINATIONS_API_KEY`. Uploaded to Cloudinary as `social/<productId>-<yyyymmdd>` and delivered as a 1080x1080 JPEG through a URL transformation.
 4. Publish with the Instagram Graph API: create container, poll `status_code` every 3 seconds (up to 2 minutes), then `media_publish`.
 5. Write `socialPosts/{id}` and set `products/{id}.lastPostedAt`.
 
@@ -56,7 +56,7 @@ If you use an Instagram Login token instead (host `graph.instagram.com`), set `G
 ### 3. Cloudinary unsigned preset
 
 1. Cloudinary console, Settings, Upload, Upload presets, Add upload preset.
-2. Signing mode **Unsigned**. Leave Folder empty (the script sends `public_id` itself). Turn **Overwrite** on.
+2. Signing mode **Unsigned**. Leave Folder empty and allow custom public IDs. The script supplies the public ID.
 3. Copy the preset name and your cloud name.
 4. Settings, Security: keep **Strict transformations** off, otherwise the `f_jpg,w_1080...` delivery URL is blocked and Instagram cannot fetch it. The script checks the URL before posting and tells you if this is the problem.
 
@@ -71,13 +71,16 @@ Repository, Settings, Secrets and variables, Actions, New repository secret.
 | `CLOUDINARY_UPLOAD_PRESET` | yes | Unsigned preset name |
 | `IG_USER_ID` | yes | Instagram business account id |
 | `IG_ACCESS_TOKEN` | yes | Page token or long-lived token |
-| `GROQ_API_KEY` | recommended | Free tier key from console.groq.com |
+| `GROQ_API_KEY` | one caption provider | Key from console.groq.com |
 | `GROQ_MODEL` | no | Default `llama-3.3-70b-versatile` |
-| `GEMINI_API_KEY` | no | Fallback caption model |
-| `HF_TOKEN` | no | Use Hugging Face for images instead of Pollinations |
+| `GEMINI_API_KEY` | one caption provider | Gemini API key |
+| `POLLINATIONS_API_KEY` | one image provider | Key from enter.pollinations.ai |
+| `HF_TOKEN` | one image provider | Use Hugging Face with a compatible image endpoint |
 | `GRAPH_VERSION` | no | Default `v25.0` |
 
 Empty or missing optional secrets are fine, the script treats an empty value as unset.
+
+Set `GRAPH_HOST`, `POLLINATIONS_MODEL`, or `HF_IMAGE_URL` as GitHub Actions repository variables if overriding the defaults.
 
 ## Running it
 

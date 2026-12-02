@@ -48,10 +48,11 @@ async function requestImage(provider, prompt, seed) {
       signal: AbortSignal.timeout(180000),
     });
   } else {
-    const url =
-      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-      `?width=1024&height=1024&model=flux&nologo=true&seed=${seed}`;
-    res = await fetch(url, { signal: AbortSignal.timeout(180000) });
+    const params = new URLSearchParams({ width: '1024', height: '1024', model: env('POLLINATIONS_MODEL', 'flux'), seed: String(seed) });
+    res = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${params}`, {
+      headers: { Authorization: `Bearer ${env('POLLINATIONS_API_KEY')}` },
+      signal: AbortSignal.timeout(180000),
+    });
   }
   const type = res.headers.get('content-type') || '';
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${provider}: ${(await res.text()).slice(0, 200)}`);
@@ -65,6 +66,9 @@ async function requestImage(provider, prompt, seed) {
 
 export async function generateSceneImage(product) {
   const provider = env('HF_TOKEN') ? 'hf' : 'pollinations';
+  if (provider === 'pollinations' && !env('POLLINATIONS_API_KEY')) {
+    throw new Error('Set POLLINATIONS_API_KEY or HF_TOKEN for AI image generation');
+  }
   const prompt = buildScenePrompt(product);
   log('image', `provider=${provider}`);
   log('image', `prompt: ${prompt}`);

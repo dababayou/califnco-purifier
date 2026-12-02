@@ -58,7 +58,9 @@ service cloud.firestore {
       allow create: if canOrder()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.role == userDoc().role
-        && request.resource.data.status == 'placed';
+        && request.resource.data.status == 'placed'
+        && request.resource.data.payment.method == 'cod'
+        && request.resource.data.payment.status == 'pending';
       allow update: if isAdmin();
       allow delete: if false;
     }

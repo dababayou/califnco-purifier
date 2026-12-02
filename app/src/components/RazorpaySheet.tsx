@@ -3,24 +3,24 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
+import type { PaymentProof, PaymentSession } from '../lib/razorpay';
 
 interface Props {
   visible: boolean;
-  razorpayKey: string;
-  amountRupees: number;
+  session: PaymentSession | null;
   description: string;
   name: string;
   email: string;
   contact: string;
-  onSuccess: (paymentId: string) => void;
+  onSuccess: (proof: PaymentProof) => void;
   onClose: () => void;
 }
 
-// Razorpay Standard Checkout loaded in a WebView. Test mode works without an order id or a backend.
-function buildHtml(p: Pick<Props, 'razorpayKey' | 'amountRupees' | 'description' | 'name' | 'email' | 'contact'>, color: string) {
+function buildHtml(session: PaymentSession, p: Pick<Props, 'description' | 'name' | 'email' | 'contact'>, color: string) {
   const options = JSON.stringify({
-    key: p.razorpayKey,
-    amount: Math.round(p.amountRupees * 100),
+    key: session.keyId,
+    order_id: session.orderId,
+    amount: session.amount,
     currency: 'INR',
     name: 'AquaNova Store',
     description: p.description,
@@ -31,20 +31,18 @@ function buildHtml(p: Pick<Props, 'razorpayKey' | 'amountRupees' | 'description'
 <body style="background:#ffffff"><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>
 function post(m){window.ReactNativeWebView.postMessage(JSON.stringify(m));}
 var options=${options};
-options.handler=function(r){post({type:'success',paymentId:r.razorpay_payment_id});};
+options.handler=function(r){post({type:'success',orderId:r.razorpay_order_id,paymentId:r.razorpay_payment_id,signature:r.razorpay_signature});};
 options.modal={ondismiss:function(){post({type:'dismiss'});}};
 var rzp=new Razorpay(options);
 window.onload=function(){rzp.open();};
 </script></body></html>`;
 }
 
-export function RazorpaySheet({ visible, onSuccess, onClose, ...rest }: Props) {
+export function RazorpaySheet({ visible, session, onSuccess, onClose, name, email, contact, description }: Props) {
   const { colors } = useTheme();
   const html = useMemo(
-    () => (visible ? buildHtml(rest, colors.primary) : ''),
-    // Rebuild only when the sheet opens or the amount changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visible, rest.amountRupees],
+    () => (visible && session ? buildHtml(session, { name, email, contact, description }, colors.primary) : ''),
+    [visible, session, name, email, contact, description, colors.primary],
   );
 
   return (
@@ -56,7 +54,7 @@ export function RazorpaySheet({ visible, onSuccess, onClose, ...rest }: Props) {
             <Ionicons name="close" size={24} color="#0B1B2B" />
           </Pressable>
         </View>
-        {visible ? (
+        {visible && session ? (
           <WebView
             originWhitelist={['*']}
             source={{ html }}
@@ -64,8 +62,10 @@ export function RazorpaySheet({ visible, onSuccess, onClose, ...rest }: Props) {
             domStorageEnabled
             onMessage={(e) => {
               try {
-                const m = JSON.parse(e.nativeEvent.data) as { type: string; paymentId?: string };
-                if (m.type === 'success' && m.paymentId) onSuccess(m.paymentId);
+                const m = JSON.parse(e.nativeEvent.data) as Partial<PaymentProof> & { type: string };
+                if (m.type === 'success' && m.orderId === session.orderId && m.paymentId && m.signature) {
+                  onSuccess({ orderId: m.orderId, paymentId: m.paymentId, signature: m.signature });
+                }
                 else if (m.type === 'dismiss') onClose();
               } catch {
                 // ignore malformed messages

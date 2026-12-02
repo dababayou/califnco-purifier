@@ -1,11 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { cert, getApp, getApps, initializeApp } from 'firebase-admin/app';
-import type { App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-
-// Self-contained on purpose: no relative imports, so Vercel bundles it as is.
+import { initFirebase } from '../server/firebase.js';
 
 type NotifyEvent = 'order_placed' | 'order_status' | 'dealer_status' | 'service_booked' | 'service_status';
 
@@ -57,18 +54,6 @@ function rupees(amount: number): string {
 
 function shortId(id: string): string {
   return '#' + id.slice(-6).toUpperCase();
-}
-
-function initFirebase(): App {
-  if (getApps().length > 0) return getApp();
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set');
-  const account = JSON.parse(raw) as Record<string, unknown>;
-  if (typeof account.private_key === 'string') {
-    // Env var UIs often store the key with a literal backslash-n.
-    account.private_key = account.private_key.replace(/\\n/g, '\n');
-  }
-  return initializeApp({ credential: cert(account as Parameters<typeof cert>[0]) });
 }
 
 function readBody(req: VercelRequest): Record<string, unknown> {
@@ -179,7 +164,7 @@ function buildMessage(event: NotifyEvent, id: string, doc: Doc, recipient: Recip
 async function sendPush(recipient: Recipient, msg: Message, event: NotifyEvent, id: string): Promise<string> {
   if (!recipient.fcmToken) return 'skipped: user has no fcmToken';
   try {
-    await getMessaging(getApp()).send({
+    await getMessaging().send({
       token: recipient.fcmToken,
       notification: { title: msg.title, body: msg.body },
       data: { event, id },

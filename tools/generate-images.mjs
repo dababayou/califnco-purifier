@@ -58,10 +58,16 @@ async function requestImage(provider, prompt, seed) {
       signal: AbortSignal.timeout(180000),
     });
   } else {
-    const url =
-      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-      `?width=1024&height=1024&model=flux&nologo=true&seed=${seed}`;
-    res = await fetch(url, { signal: AbortSignal.timeout(180000) });
+    const params = new URLSearchParams({
+      width: '1024',
+      height: '1024',
+      model: process.env.POLLINATIONS_MODEL || 'flux',
+      seed: String(seed),
+    });
+    res = await fetch(`https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${params}`, {
+      headers: { Authorization: `Bearer ${process.env.POLLINATIONS_API_KEY}` },
+      signal: AbortSignal.timeout(180000),
+    });
   }
   const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
@@ -123,6 +129,12 @@ function saveImages(images) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const provider = chooseProvider(args);
+  if (!args.dryRun) {
+    const providerKey = provider === 'hf' ? 'HF_TOKEN' : 'POLLINATIONS_API_KEY';
+    for (const name of [providerKey, 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_UPLOAD_PRESET']) {
+      if (!process.env[name]) throw new Error(`Set ${name} before generating images`);
+    }
+  }
   const products = loadProducts();
   const images = loadImages();
 

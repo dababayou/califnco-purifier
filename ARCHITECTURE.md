@@ -46,6 +46,10 @@ orders/{orderId}
 - address: { line, lat, lon }
 - createdAt, updatedAt (serverTimestamp)
 
+paymentAttempts/{razorpayOrderId} (server access)
+- userId, amount (paise), verified-price order snapshot, createdAt
+- After captured payment verification, one order is created under the same ID.
+
 services/{serviceId}
 - userId, userName, userEmail, userPhone
 - type ("Installation" | "Repair" | "Filter change" | "Annual maintenance")
@@ -75,6 +79,10 @@ POST /api/notify
 
 Server env vars (Vercel): FIREBASE_SERVICE_ACCOUNT (the whole service account JSON as a string), EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY, EMAILJS_PRIVATE_KEY, TEXTBEE_API_KEY, TEXTBEE_DEVICE_ID.
 
+## Razorpay test checkout
+
+`POST /api/razorpay` requires a Firebase ID token. The `create` action takes product IDs, quantities, and delivery details. The server checks the buyer's role and calculates the amount using Firestore prices. The `confirm` action validates the Razorpay signature and captured INR payment before creating the order. Vercel reads the test key pair from `RAZORPAY_TEST_KEY_ID` and `RAZORPAY_TEST_KEY_SECRET`.
+
 ## Client env vars
 
 app (Expo, EXPO_PUBLIC_ prefix): FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID, API_BASE_URL (the Vercel admin URL, no trailing slash), RAZORPAY_KEY_ID (rzp_test_...).
@@ -82,6 +90,6 @@ admin (Vite, VITE_ prefix): FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PRO
 
 ## Automation env vars (GitHub Actions secrets, also usable in a local .env)
 
-FIREBASE_SERVICE_ACCOUNT, GROQ_API_KEY, GROQ_MODEL (default llama-3.3-70b-versatile), GEMINI_API_KEY (optional fallback), HF_TOKEN (optional image generation), CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET (unsigned), IG_USER_ID, IG_ACCESS_TOKEN, GRAPH_VERSION (default v25.0).
+FIREBASE_SERVICE_ACCOUNT, GROQ_API_KEY or GEMINI_API_KEY, HF_TOKEN or POLLINATIONS_API_KEY, CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET (unsigned), IG_USER_ID, IG_ACCESS_TOKEN. Optional overrides include GROQ_MODEL, HF_IMAGE_URL, POLLINATIONS_MODEL, GRAPH_HOST, and GRAPH_VERSION.
 
-Notes from verification on 2026-11-30: Graph API docs list v26.0 as the latest version and v25.0 in examples; images must be JPEG, max 8 MB, and the URL must be publicly reachable. Pollinations works without a key at https://image.pollinations.ai/prompt/{prompt}. Groq has a free tier and llama-3.3-70b-versatile was a listed model.
+Instagram fetches the JPEG from the public Cloudinary URL. Pollinations uses an authenticated request to https://gen.pollinations.ai/image/{prompt}.

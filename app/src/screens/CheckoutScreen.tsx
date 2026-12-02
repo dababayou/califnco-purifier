@@ -13,6 +13,8 @@ import { useTheme } from '../theme';
 import { inr, normalizePhone } from '../lib/format';
 import { GeoResult, reverseGeocode, searchPlaces } from '../lib/geo';
 import { notify } from '../lib/notify';
+import { confirmPayment, createPayment } from '../lib/razorpay';
+import type { PaymentProof, PaymentSession } from '../lib/razorpay';
 import { Button, Card, Chip, Field } from '../components/ui';
 import { MapPicker, MapPickerHandle } from '../components/MapPicker';
 import { RazorpaySheet } from '../components/RazorpaySheet';
@@ -33,9 +35,12 @@ export default function CheckoutScreen() {
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
   const [phone, setPhone] = useState(profile?.phone ?? '');
-  const [method, setMethod] = useState<'razorpay' | 'cod'>('razorpay');
-  const [payOpen, setPayOpen] = useState(false);
+  const razorpayEnabled = Boolean(config.apiBaseUrl && config.razorpayKey.startsWith('rzp_test_'));
+  const [method, setMethod] = useState<'razorpay' | 'cod'>(razorpayEnabled ? 'razorpay' : 'cod');
+  const [session, setSession] = useState<PaymentSession | null>(null);
+  const [proof, setProof] = useState<PaymentProof | null>(null);
   const [placing, setPlacing] = useState(false);
+  const busy = useRef(false);
 
   if (!profile) return null;
   const isDealer = profile.role === 'dealer';
@@ -93,16 +98,57 @@ export default function CheckoutScreen() {
     return null;
   }
 
-  function startPayment() {
+  async function startPayment() {
+    if (busy.current) return;
+    if (proof) return verifyPayment(proof);
     const problem = validate();
     if (problem) return Alert.alert('Almost there', problem);
-    if (method === 'razorpay') setPayOpen(true);
-    else placeOrder();
+    if (method === 'cod') return placeOrder();
+    busy.current = true;
+    setPlacing(true);
+    try {
+      setSession(await createPayment(
+        lines.map(({ productId, qty }) => ({ productId, qty })),
+        { line: address.trim(), ...pos },
+        normalizePhone(phone)!,
+      ));
+    } catch (err) {
+      Alert.alert('Could not start checkout', err instanceof Error ? err.message : 'Try again or select cash on delivery.');
+    } finally {
+      busy.current = false;
+      setPlacing(false);
+    }
   }
 
-  async function placeOrder(paymentId?: string) {
-    if (!profile) return;
+  async function finishOrder(id: string) {
+    await clear();
+    void notify('order_placed', id);
+    nav.reset({ index: 0, routes: [{ name: 'Tabs', params: { screen: 'Orders' } }] });
+    Alert.alert('Order placed', 'Track its status in Orders.');
+  }
+
+  async function verifyPayment(paymentProof: PaymentProof) {
+    if (busy.current) return;
+    busy.current = true;
+    setSession(null);
+    setProof(paymentProof);
+    setPlacing(true);
+    try {
+      const { id } = await confirmPayment(paymentProof);
+      setProof(null);
+      await finishOrder(id);
+    } catch (err) {
+      Alert.alert('Confirmation pending', err instanceof Error ? err.message : 'Retry confirmation before placing another order.');
+    } finally {
+      busy.current = false;
+      setPlacing(false);
+    }
+  }
+
+  async function placeOrder() {
+    if (!profile || busy.current) return;
     const e164 = normalizePhone(phone) ?? phone;
+    busy.current = true;
     setPlacing(true);
     try {
       if (e164 !== profile.phone) await updateProfile({ phone: e164 });
@@ -117,20 +163,16 @@ export default function CheckoutScreen() {
         subtotal: total,
         total,
         status: 'placed',
-        payment: paymentId
-          ? { method: 'razorpay', status: 'paid', razorpayPaymentId: paymentId }
-          : { method: 'cod', status: 'pending' },
+        payment: { method: 'cod', status: 'pending' },
         address: { line: address.trim(), lat: pos.lat, lon: pos.lon },
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      await clear();
-      notify('order_placed', ref.id);
-      nav.reset({ index: 0, routes: [{ name: 'Tabs', params: { screen: 'Orders' } }] });
-      Alert.alert('Order placed', 'We have received your order. You will get updates by push, email and SMS.');
+      await finishOrder(ref.id);
     } catch {
       Alert.alert('Could not place order', 'Please check your connection and try again.');
     } finally {
+      busy.current = false;
       setPlacing(false);
     }
   }
@@ -197,27 +239,23 @@ export default function CheckoutScreen() {
       ) : null}
 
       <Button
-        title={method === 'razorpay' ? `Pay ${inr(total)}` : 'Place order'}
+        title={proof ? 'Retry payment confirmation' : method === 'razorpay' ? `Pay ${inr(total)}` : 'Place order'}
         icon="lock-closed"
         loading={placing}
-        disabled={method === 'razorpay' && !config.razorpayKey}
+        disabled={!proof && method === 'razorpay' && !razorpayEnabled}
         onPress={startPayment}
         style={{ marginTop: 12 }}
       />
 
       <RazorpaySheet
-        visible={payOpen}
-        razorpayKey={config.razorpayKey}
-        amountRupees={total}
+        visible={session !== null}
+        session={session}
         description={`AquaNova order, ${lines.length} item(s)`}
         name={profile.name}
         email={profile.email}
         contact={normalizePhone(phone) ?? phone}
-        onClose={() => setPayOpen(false)}
-        onSuccess={(paymentId) => {
-          setPayOpen(false);
-          placeOrder(paymentId);
-        }}
+        onClose={() => setSession(null)}
+        onSuccess={verifyPayment}
       />
     </ScrollView>
   );

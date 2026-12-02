@@ -8,7 +8,7 @@ Edit anything in square brackets so it matches what you actually built and ran.
 React Native / Expo
 
 **4. GitHub repository link (public)**
-[https://github.com/YOUR_USER/aquanova-store] Push this whole folder. Check that no `.env` or `serviceAccount.json` is committed.
+https://github.com/dababayou/califnco-purifier
 
 **5. Android APK download link (Google Drive)**
 [Drive link, "Anyone with the link can view"]
@@ -27,13 +27,13 @@ React Native / Expo
 
 **10. Alternative tools used and reason**
 - GitHub Actions cron plus a Node script instead of n8n or Make: free, runs daily without any machine switched on, and the workflow is reviewable code.
-- Pollinations (free, no key) for image generation, with Hugging Face as an optional provider when a token is set: [replace with the provider you really used and why].
+- [Name the image provider that successfully generated the Instagram asset. Pollinations and Hugging Face both require credentials for this workflow.]
 - Vercel serverless function (`/api/notify`) instead of Firebase Cloud Functions: Cloud Functions need the paid Blaze plan, and it keeps the EmailJS and TextBee keys off the device.
 - Firestore as the product source for the automation instead of Google Sheets: one catalog for the app and the poster, no extra Google API setup.
 - Leaflet with OpenStreetMap tiles and Nominatim search for maps and addresses (as suggested, no card needed).
 
 **11. Approach and notes (2 to 3 lines)**
-Expo app with the Firebase JS SDK; roles are enforced by Firestore rules, and wholesale prices live in a separate collection that only approved dealers can read. One Vercel project hosts the admin panel and a serverless function that sends push, email and SMS so keys never ship in the APK. Trade-off: order totals are computed in the app because server side validation needs paid Cloud Functions. Key learning: designing security rules around documents, not fields.
+The Expo app and Vite admin share Firebase Auth and Firestore. Firestore rules restrict wholesale prices to approved dealers and admins. Vercel verifies Razorpay test payments and stores the credentials used for push, email and SMS.
 
 ## Before you submit
 
