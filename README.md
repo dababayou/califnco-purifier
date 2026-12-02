@@ -9,6 +9,7 @@ E-commerce water purifier system: an Android app for Customers and Dealers, a we
 | `automation/` | Daily Instagram workflow (Node script on a GitHub Actions cron) and the WAHA WhatsApp Status bonus script. |
 | `tools/` | One-off scripts: generate product images, seed Firestore, create the admin user. |
 | `data/products.json` | 60 products across 5 categories. |
+| `data/catalog/` | 55 AI-generated catalog JPEGs, using studio product photo prompts based on each item's `visual` description. |
 | `firestore.rules` | Security rules. |
 | `ARCHITECTURE.md` | Data model and API contract shared by all parts. |
 
@@ -32,7 +33,7 @@ E-commerce water purifier system: an Android app for Customers and Dealers, a we
 
 ## Screen recording script (mandatory, one continuous take)
 
-1. Phone: sign in as a customer, add two items, check out with Razorpay test card `4111 1111 1111 1111`.
+1. Phone: sign in as a customer, add two items, and place a cash-on-delivery order. With Razorpay test credentials configured, use test card `4111 1111 1111 1111` to demonstrate the payment flow.
 2. Laptop: the admin panel is open on Orders. The new row appears by itself and flashes. Change its status to "shipped".
 3. Show the phone receiving the push notification, then open the Firestore console on the `orders` document and show the same data and the new status.
 4. Separate short clip: dealer account (approve it in the admin panel first), show wholesale prices and a bulk order.
@@ -52,5 +53,6 @@ E-commerce water purifier system: an Android app for Customers and Dealers, a we
 - Cash-on-delivery totals are computed in the app. Razorpay orders use prices from the catalog on the server.
 - Referral codes are stored and shown but not validated or rewarded.
 - Nominatim (OpenStreetMap) has a fair-use rate limit, fine for a demo.
-- Not run end to end in the build sandbox: it could not reach Firebase, Razorpay, Meta, Cloudinary or the image providers. The app bundled for Android, the admin built, and 21 offline tests passed, but you must test the live flows on a real phone.
+- The installed Android APK, production Vercel panel, and Firestore were tested together for COD checkout, service booking, and push delivery. Dealer approval and wholesale prices were verified in the Android and web interfaces.
+- Live test payments, EmailJS, TextBee, and Instagram publishing require their provider credentials. The GitHub Actions dry run verified a Gemini caption and a public AI-generated JPEG.
 - Pollinations requires `POLLINATIONS_API_KEY`; an alternative is a configured Hugging Face image endpoint. Check the WAHA Swagger page for image-status support on the selected engine and edition.
