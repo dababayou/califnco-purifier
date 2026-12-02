@@ -1,21 +1,21 @@
-# tools
+# Catalog and Firebase setup scripts
 
-One-off scripts, run from your laptop. Plain Node 20+ ES modules. The only dependency is `firebase-admin`.
+These Node.js scripts seed the Firestore catalog, create an admin account and optionally generate product images.
 
 ## What you need first
 
 - Node 20 or newer.
 - A Firebase project with Firestore and Authentication (Email/Password) enabled.
 - A Firebase service account key: Firebase console, Project settings, Service accounts, Generate new private key. Save it as `tools/serviceAccount.json` (git-ignored). Alternatively put the whole JSON on one line in `FIREBASE_SERVICE_ACCOUNT`, or set `GOOGLE_APPLICATION_CREDENTIALS` to a file path.
-- A Cloudinary account with an unsigned upload preset (see below).
+- For new images, an unsigned Cloudinary upload preset and either a Hugging Face or a Pollinations API key.
 
 Copy `.env.example` to `.env` and fill it in. The scripts load `tools/.env` by themselves.
 
-## Order to run things
+## Run the setup scripts
 
 ```bash
 cd tools
-npm install
+npm ci
 
 # 1. Offline check (no network, no credentials)
 npm test
@@ -23,7 +23,7 @@ npm test
 # 2. See the prompts without generating anything
 node generate-images.mjs --dry-run --limit 3
 
-# 3. Generate images and upload them to Cloudinary (resumable)
+# 3. Optional: generate missing images and upload them to Cloudinary
 node generate-images.mjs
 
 # 4. Seed Firestore (products and wholesale prices). Re-run any time.
@@ -33,13 +33,13 @@ node seed.mjs
 node create-admin.mjs admin@example.com 'a-strong-password' "Store Admin"
 ```
 
-If you run step 4 before step 3, products get an empty `image`. Run step 3 and then step 4 again, the images are filled in and nothing else is lost.
+The seed script uses the image URLs already in `data/images.json`. You can run it again after generating images to update the catalog.
 
 ## Script reference
 
 | Script | Needs | Notes |
 | --- | --- | --- |
-| `generate-images.mjs` | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`; optional `HF_TOKEN`, `HF_IMAGE_URL` | Writes `../data/images.json` after every product. Skips ids already present. |
+| `generate-images.mjs` | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`, and either `HF_TOKEN` or `POLLINATIONS_API_KEY` | Writes `../data/images.json` after every product. Skips ids already present. |
 | `seed.mjs` | Firebase Admin credentials | Idempotent. Keeps existing `stock` and `lastPostedAt`. `--reset-stock` overwrites stock. |
 | `create-admin.mjs` | Firebase Admin credentials | Reuses the user if the email exists and updates the password. |
 
@@ -59,9 +59,8 @@ The Hugging Face URL may change over time. Override it with `HF_IMAGE_URL` inste
 
 1. Cloudinary console, Settings, Upload, Upload presets, Add upload preset.
 2. Signing mode: **Unsigned**.
-3. Turn **Overwrite** on (needed for `--regen`, and for repeat uploads of the same public id).
-4. Leave Folder empty. The scripts send `public_id` such as `purifier/<id>` themselves.
-5. Save and copy the preset name into `CLOUDINARY_UPLOAD_PRESET`. The cloud name is on the dashboard.
+3. Leave Folder empty and allow custom public IDs. The scripts send `public_id` such as `purifier/<id>` themselves.
+4. Save and copy the preset name into `CLOUDINARY_UPLOAD_PRESET`. The cloud name is on the dashboard.
 
 ## Data written
 

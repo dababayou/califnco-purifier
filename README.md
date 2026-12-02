@@ -1,58 +1,34 @@
-# AquaNova Store (Califnco Round 1)
+# AquaNova Store
 
-E-commerce water purifier system: an Android app for Customers and Dealers, a web Admin panel on Vercel, and a daily AI Instagram poster. Everything runs on free tiers.
+A water purifier store with an Expo Android app, a React admin panel on Vercel, and scheduled Instagram publishing.
 
-| Folder | What it is |
+## Live demo
+
+| Deliverable | Link |
 | --- | --- |
-| `app/` | Expo (React Native, TypeScript) Android app. Customer and Dealer roles. |
-| `admin/` | Vite + React admin panel, plus `api/notify.ts` (Vercel function that sends push, email and SMS). |
-| `automation/` | Daily Instagram workflow (Node script on a GitHub Actions cron) and the WAHA WhatsApp Status bonus script. |
-| `tools/` | One-off scripts: generate product images, seed Firestore, create the admin user. |
-| `data/products.json` | 60 products across 5 categories. |
-| `data/catalog/` | 55 AI-generated catalog JPEGs, using studio product photo prompts based on each item's `visual` description. |
-| `firestore.rules` | Security rules. |
-| `ARCHITECTURE.md` | Data model and API contract shared by all parts. |
+| Android APK | [Download AquaNova Store 1.0.0](https://github.com/dababayou/califnco-purifier/releases/download/v1.0.0/AquaNova-Store-1.0.0.apk) |
+| Admin panel | [Open AquaNova Admin](https://califnco-purifier-admin.vercel.app) |
+| Customer and admin demo | [Watch COD checkout, live order updates, FCM and Firestore](https://califnco-purifier-admin.vercel.app/demo/AquaNova-Android-Admin-Firestore.mp4) |
+| Dealer demo | [Watch dealer approval and wholesale pricing](https://califnco-purifier-admin.vercel.app/demo/AquaNova-Dealer-Approval.mp4) |
+| Instagram demo | [Watch the workflow publish a live post](https://califnco-purifier-admin.vercel.app/demo/AquaNova-Instagram-Live.mp4) · [Published post](https://www.instagram.com/p/DgdKnNUiS0F/) · [Workflow run](https://github.com/dababayou/califnco-purifier/actions/runs/46936039249) |
 
-## Setup order (do it in this order, each step feeds the next)
+## Architecture
 
-1. **Firebase** (Spark plan): create a project, enable Email/Password sign in, create Firestore (production mode), then paste `firestore.rules` into the Rules tab. Add an Android app with package name `com.califnco.aquanova` and save its `google-services.json` into `app/`. Generate a service account key (Project settings, Service accounts) and save it as `tools/serviceAccount.json`.
-2. **Cloudinary**: create a free account and an unsigned upload preset. Turn off "Strict transformations" in security settings, or Instagram cannot fetch the resized JPEG.
-3. **Razorpay**: copy the Test Mode key ID and secret into Vercel as `RAZORPAY_TEST_KEY_ID` and `RAZORPAY_TEST_KEY_SECRET`. Set automatic capture in the test dashboard. The app configuration only takes the public test key ID.
-4. **EmailJS** (see `admin/EMAILJS_TEMPLATE.md`) and **TextBee** (install its app on an Android phone, copy the API key and device id).
-5. **Seed the data** (needs steps 1 and 2):
-   ```
-   cd tools && npm install
-   node generate-images.mjs      # AI product images, resumable. Check them by eye afterwards.
-   node seed.mjs                 # products + wholesale prices into Firestore
-   node create-admin.mjs you@example.com StrongPassword123 "Your Name"
-   ```
-6. **Deploy the admin panel**: import the repo on Vercel with root directory `admin`. Set the env vars in `admin/.env.example` and `NODE_OPTIONS=--experimental-require-module` so the Firebase Admin dependencies can load in the Node runtime. Note the live URL.
-7. **Build the APK** after Firebase and Vercel are ready. In GitHub Actions, add the app's public Firebase settings as repository variables using the names in `.github/workflows/android-apk.yml` and store the Android config as the `GOOGLE_SERVICES_JSON` secret. Run **Android APK** and download `AquaNova-Android`. For a local build with Android Studio, fill in `app/.env`, run `npx expo prebuild --platform android --no-install` from `app/` and run `gradlew :app:assembleRelease` from `app/android/`. Upload the APK to Google Drive with "Anyone with the link can view".
-8. **Instagram automation**: follow `automation/README.md` (Meta app, long-lived token, GitHub secrets). Run `node post-daily.mjs --dry-run` locally first, then trigger the workflow from the Actions tab for the recording.
-9. **Bonus**: WhatsApp Status with WAHA, see `automation/README.md`.
+- `app/` contains the Expo and TypeScript Android app. Customers and dealers can shop, check out, manage delivery addresses and book service. Dealer approval controls access to wholesale pricing through Firestore rules.
+- `admin/` contains the Vite and React panel for live orders, dealer approvals and the service desk. Its Vercel functions handle FCM notifications and Razorpay test checkout, and can send email and SMS when configured.
+- `automation/` contains the daily Instagram workflow and an optional WAHA WhatsApp Status script. The live Instagram run generated a caption and hashtags with Gemini and published a pre-generated AI catalog photo. Each publication is recorded in Firestore.
+- `tools/`, `data/` and `firestore.rules` provide setup scripts, the product catalog and access controls.
 
-## Screen recording script (mandatory, one continuous take)
+The Android and web deployments were tested together for COD orders, FCM delivery, dealer approval, and service booking. Razorpay test checkout, EmailJS, and TextBee require their own credentials.
 
-1. Phone: sign in as a customer, add two items, and place a cash-on-delivery order. With Razorpay test credentials configured, use test card `4111 1111 1111 1111` to demonstrate the payment flow.
-2. Laptop: the admin panel is open on Orders. The new row appears by itself and flashes. Change its status to "shipped".
-3. Show the phone receiving the push notification, then open the Firestore console on the `orders` document and show the same data and the new status.
-4. Separate short clip: dealer account (approve it in the admin panel first), show wholesale prices and a bulk order.
+## Set up your own deployment
 
-## Know your code (they evaluate that you understand it)
+Use Node.js 24. A local Android build also requires JDK 21 and the Android SDK.
 
-- **Why are wholesale prices in a separate collection?** Firestore security rules work per document, not per field. A `wholesalePrice` field on the product would be readable by every customer. The `wholesale/{id}` collection is readable only by approved dealers and admins.
-- **Why can a user not make themselves admin?** The `users` update rule forbids changing `role` and `dealerStatus` from the client. Only admins (checked through their own `users` document) can, and admins are created with the Admin SDK in `tools/create-admin.mjs`.
-- **Why a Vercel function for notifications?** Firebase Cloud Functions need the paid Blaze plan, and EmailJS and TextBee keys must not ship inside an APK. `api/notify.ts` verifies the caller's Firebase ID token, checks they are allowed, then sends push (FCM), email and SMS independently.
-- **How does the dealer see approval instantly?** `AuthContext` listens to `users/{uid}` with `onSnapshot`, so when the admin flips `dealerStatus` the app switches from the waiting screen to the shop without a restart.
-- **Why Expo with the Firebase JS SDK?** It avoids native Firebase modules. FCM only needs the native token from `expo-notifications` and `google-services.json`.
-- **Why Razorpay in a WebView?** It runs Razorpay Standard Checkout. The Vercel API computes retail or wholesale prices from Firestore and creates a Razorpay test order. The API verifies the payment signature and captured amount before it records a paid order.
-- **Why GitHub Actions instead of n8n?** It is free, runs with no machine switched on, and the whole workflow is readable code (`automation/post-daily.mjs`).
+1. Enable Email/Password sign-in and Firestore in a Firebase project and deploy [`firestore.rules`](firestore.rules). Register `com.califnco.aquanova` as an Android app and save its `google-services.json` in `app/` for local builds.
+2. From `tools/`, run `npm ci`, `node seed.mjs`, and `node create-admin.mjs admin@example.com '<password>' 'Store Admin'`. See the [setup scripts guide](tools/README.md) for Firebase Admin credentials and optional image generation.
+3. Import the repository into Vercel with `admin` as the root directory. Use [the admin environment template](admin/.env.example) and set `NODE_OPTIONS=--experimental-require-module`. See the [EmailJS template](admin/EMAILJS_TEMPLATE.md) if you enable email.
+4. For the [Android APK workflow](.github/workflows/android-apk.yml), configure the repository variables listed in the workflow and a `GOOGLE_SERVICES_JSON` secret. For a local build, follow [the app environment template](app/.env.example), then run `npm ci` and `npx expo prebuild --platform android --no-install` in `app/`. Run `./gradlew :app:assembleRelease` from `app/android/` on macOS or Linux, or `.\gradlew.bat :app:assembleRelease` on Windows.
+5. Follow the [automation setup guide](automation/README.md) to configure Instagram, caption generation and optional fresh image generation.
 
-## Known limits (be upfront about these)
-
-- Cash-on-delivery totals are computed in the app. Razorpay orders use prices from the catalog on the server.
-- Referral codes are stored and shown but not validated or rewarded.
-- Nominatim (OpenStreetMap) has a fair-use rate limit, fine for a demo.
-- The installed Android APK, production Vercel panel, and Firestore were tested together for COD checkout, service booking, and push delivery. Dealer approval and wholesale prices were verified in the Android and web interfaces.
-- Live test payments, EmailJS, TextBee, and Instagram publishing require their provider credentials. The GitHub Actions dry run verified a Gemini caption and a public AI-generated JPEG.
-- Pollinations requires `POLLINATIONS_API_KEY`; an alternative is a configured Hugging Face image endpoint. Check the WAHA Swagger page for image-status support on the selected engine and edition.
+See [Architecture](ARCHITECTURE.md) for the Firestore schema and API contracts. With dependencies installed, run `npm --prefix tools test`, `npm --prefix automation test`, and `npm --prefix admin run build` from the repository root.

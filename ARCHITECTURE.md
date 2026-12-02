@@ -4,14 +4,14 @@ Monorepo layout:
 
 ```
 app/          Expo (React Native, TypeScript) Android app: Customer and Dealer roles
-admin/        Vite + React + TypeScript admin panel, deployed on Vercel, plus api/notify.ts serverless function
-automation/   Daily Instagram poster (Node 20 script + GitHub Actions cron) and WAHA WhatsApp Status script
+admin/        Vite + React + TypeScript admin panel, deployed on Vercel, with serverless endpoints for notifications and Razorpay checkout
+automation/   Daily Instagram publisher (Node.js and GitHub Actions) and WAHA WhatsApp Status script
 tools/        One-off Node scripts: generate product images, seed Firestore, create the admin user
 data/         products.json (catalog source of truth)
 firestore.rules
 ```
 
-Conventions: TypeScript strict where TS is used. No em-dashes anywhere (code comments, docs, UI text). Currency is INR, shown as "Rs." or the rupee sign. Plain, readable code with short comments only where the intent is not obvious.
+The catalog and checkout use INR.
 
 ## Roles
 
@@ -31,7 +31,7 @@ users/{uid}
 
 products/{productId}  (productId is the slug of the name, see data/products.json)
 - name, category ("Water Purifiers" | "Dispensers" | "Pumps" | "Filters" | "Spares"), description
-- mrp (number, rupees), image (public Cloudinary URL, may be empty string), stock (number), sortIndex (number)
+- mrp (number, rupees), image (public JPEG URL, may be empty), stock (number), sortIndex (number)
 - lastPostedAt? (Timestamp, set by the Instagram automation)
 
 wholesale/{productId}
@@ -79,7 +79,9 @@ POST /api/notify
 
 Server env vars (Vercel): FIREBASE_SERVICE_ACCOUNT (the whole service account JSON as a string), EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, EMAILJS_PUBLIC_KEY, EMAILJS_PRIVATE_KEY, TEXTBEE_API_KEY, TEXTBEE_DEVICE_ID.
 
-## Razorpay test checkout
+## Checkout
+
+The Android app calculates cash-on-delivery totals. For Razorpay checkout, the server calculates totals using the Firestore catalog and validates the captured payment.
 
 `POST /api/razorpay` requires a Firebase ID token. The `create` action takes product IDs, quantities, and delivery details. The server checks the buyer's role and calculates the amount using Firestore prices. The `confirm` action validates the Razorpay signature and captured INR payment before creating the order. Vercel reads the test key pair from `RAZORPAY_TEST_KEY_ID` and `RAZORPAY_TEST_KEY_SECRET`.
 
@@ -88,8 +90,6 @@ Server env vars (Vercel): FIREBASE_SERVICE_ACCOUNT (the whole service account JS
 app (Expo, EXPO_PUBLIC_ prefix): FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_STORAGE_BUCKET, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID, API_BASE_URL (the Vercel admin URL, no trailing slash), RAZORPAY_KEY_ID (rzp_test_...).
 admin (Vite, VITE_ prefix): FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_APP_ID.
 
-## Automation env vars (GitHub Actions secrets, also usable in a local .env)
+## Instagram automation configuration
 
-FIREBASE_SERVICE_ACCOUNT, GROQ_API_KEY or GEMINI_API_KEY, HF_TOKEN or POLLINATIONS_API_KEY, CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET (unsigned), IG_USER_ID, IG_ACCESS_TOKEN. Optional overrides include GROQ_MODEL, HF_IMAGE_URL, POLLINATIONS_MODEL, GRAPH_HOST, and GRAPH_VERSION.
-
-Instagram fetches the JPEG from the public Cloudinary URL. Pollinations uses an authenticated request to https://gen.pollinations.ai/image/{prompt}.
+Live publishing uses Firebase Admin credentials, Meta account credentials, and a Groq or Gemini API key. The workflow can publish a catalog JPEG directly or generate a fresh image with Hugging Face or Pollinations and host it on Cloudinary. See the [automation setup guide](automation/README.md) for configuration and the dry-run command.

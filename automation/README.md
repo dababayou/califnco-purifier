@@ -1,15 +1,9 @@
-# automation
+# Instagram and WhatsApp automation
 
 Two scripts in Node ES modules. The workflow uses Node 24.
 
-- `post-daily.mjs`: picks a product, writes a caption, generates a lifestyle image and posts it to Instagram. Runs every day from GitHub Actions.
-- `waha-status.mjs`: the WhatsApp Status bonus. Re-posts the latest Instagram post as a WhatsApp Status through a local WAHA container.
-
-## Why GitHub Actions cron and not n8n
-
-- Zero cost. No server, no paid n8n cloud plan.
-- Runs without any machine being on. A self-hosted n8n needs a laptop or VPS that stays up.
-- The workflow is code. A reviewer can read `.github/workflows/daily-instagram.yml` and `post-daily.mjs` in the repo, with history and diffs, instead of clicking through a visual editor or importing a JSON export.
+- `post-daily.mjs`: picks a product, generates a caption and publishes it with a product photo on Instagram. Runs every day from GitHub Actions.
+- `waha-status.mjs`: reposts the latest Instagram post as a WhatsApp Status through a local WAHA container.
 
 ## How a run works
 
@@ -38,7 +32,7 @@ Any failure exits with a non-zero code, so the Action shows red. If Instagram su
 3. Go to developers.facebook.com, My Apps, Create app. Choose the Business type and add the **Instagram Graph API** product (use cases may be named differently as Meta changes the UI).
 4. Open the Graph API Explorer, select your app, and generate a user token with these permissions: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`. Log in with the Facebook user who manages the Page.
 5. Find the Instagram user id: call `GET /me/accounts` to get the Page id, then `GET /{page-id}?fields=instagram_business_account`. The `id` inside it is `IG_USER_ID`.
-6. While the app is in Development mode it works for the app admins and testers, which is enough for a take-home project. App Review is not needed for your own account.
+6. For a development-mode app, use an account with a role on the app.
 
 ### 2. Token renewal for Page-linked Facebook Login
 
@@ -61,7 +55,7 @@ If you use an Instagram Login token instead (host `graph.instagram.com`), set `G
 
 `GRAPH_VERSION` defaults to `v25.0`. Newer versions such as `v26.0` can be set through the secret or env var.
 
-### 3. Cloudinary unsigned preset
+### 3. Cloudinary unsigned preset for fresh images
 
 1. Cloudinary console, Settings, Upload, Upload presets, Add upload preset.
 2. Signing mode **Unsigned**. Leave Folder empty and allow custom public IDs. The script supplies the public ID.
@@ -82,8 +76,8 @@ Repository, Settings, Secrets and variables, Actions, New repository secret.
 | `GROQ_API_KEY` | one caption provider | Key from console.groq.com |
 | `GROQ_MODEL` | no | Default `llama-3.3-70b-versatile` |
 | `GEMINI_API_KEY` | one caption provider | Gemini API key |
-| `POLLINATIONS_API_KEY` | one image provider | Key from enter.pollinations.ai |
-| `HF_TOKEN` | one image provider | Fine-grained token with permission to call Inference Providers |
+| `POLLINATIONS_API_KEY` | for fresh images (one provider) | Key from enter.pollinations.ai |
+| `HF_TOKEN` | for fresh images (one provider) | Fine-grained token with permission to call Inference Providers |
 | `GRAPH_VERSION` | no | Default `v25.0` |
 
 Empty or missing optional secrets are fine, the script treats an empty value as unset.
@@ -96,7 +90,7 @@ Set `GRAPH_HOST`, `POLLINATIONS_MODEL`, or `HF_IMAGE_URL` as GitHub Actions repo
 
 ```bash
 cd automation
-npm install
+npm ci
 npm test                      # offline checks
 cp .env.example .env          # fill it in
 node post-daily.mjs --dry-run # caption and public JPEG check, no post or Firestore write
@@ -104,12 +98,11 @@ node post-daily.mjs --dry-run # caption and public JPEG check, no post or Firest
 
 Without `FIREBASE_SERVICE_ACCOUNT` a dry run falls back to `data/products.json` to pick a product.
 
-### From GitHub, for the screen recording
+### From GitHub
 
-1. Push the repo with the secrets set.
-2. Actions tab, **Daily Instagram post**, **Run workflow**.
-3. Tick **Dry run** for a safe rehearsal, or leave it unticked to publish for real.
-4. Open the run to show the step logs (`[pick]`, `[caption]`, `[image]`, `[cloudinary]`, `[instagram]`, `[firestore]`), then show the new post on Instagram and the new `socialPosts` document.
+1. Open **Actions**, select **Daily Instagram post**, then choose **Run workflow**.
+2. Enable **Dry run** to check the caption and image. Leave it unchecked to publish.
+3. Check the run logs and, for live runs, look for the post on Instagram and the matching `socialPosts` document in Firestore.
 
 To post a specific product, run the script locally with `POST_PRODUCT_ID=<product id>`.
 
@@ -119,13 +112,13 @@ The schedule is `30 3 * * *` UTC, which is 09:00 IST.
 
 GitHub disables scheduled workflows in a repository after 60 days without repository activity. If posts stop, open the Actions tab and re-enable the workflow, or push any commit. A manual run also works.
 
-## WhatsApp Status with WAHA (bonus)
+## WhatsApp Status with WAHA
 
-This runs on your own machine, not on GitHub, because WAHA needs a linked WhatsApp session.
+The script runs locally with a linked WhatsApp session.
 
 1. `cd automation/waha`, `cp .env.example .env` and set `WAHA_API_KEY` and the dashboard password.
 2. `docker compose up -d`
-3. Open `http://localhost:3000/dashboard`, start the session named `default`, and scan the QR code. In WhatsApp on the phone: Settings, Linked devices, Link a device. **Use a secondary number**, not your main one, because automation can get a number banned. The session is kept in the `waha_sessions` Docker volume, so you scan once.
+3. Open `http://localhost:3000/dashboard`, start the session named `default`, and scan the QR code. In WhatsApp on the phone: Settings, Linked devices, Link a device. The session is kept in the `waha_sessions` Docker volume, so you scan once.
 4. Make sure `automation/.env` has `FIREBASE_SERVICE_ACCOUNT`, and `WAHA_API_KEY` if you set one.
 5. `node waha-status.mjs`. It reads the latest `socialPosts` document, posts the image and caption as a Status, then sets `waStatus` to `sent` or `failed`. Use `--force` to resend.
 
