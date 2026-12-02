@@ -7,7 +7,7 @@
 // Any failure exits with a non-zero code so the GitHub Action turns red.
 import { env, log, requireEnv } from './lib/env.mjs';
 import { generatePost, buildFinalText } from './lib/ai.mjs';
-import { generateSceneImage } from './lib/image.mjs';
+import { generateSceneImage, loadCatalogImageUrls } from './lib/image.mjs';
 import { uploadImage, socialPublicId, verifyDeliveryUrl } from './lib/cloudinary.mjs';
 import { publishPhoto } from './lib/instagram.mjs';
 import { hasCredentials, initFirebase, loadProducts, loadLocalProducts, pickProduct, recordPost } from './lib/firebase.mjs';
@@ -16,7 +16,6 @@ const dryRun = process.argv.includes('--dry-run') || ['1', 'true'].includes(env(
 
 async function main() {
   log('start', dryRun ? 'DRY RUN: nothing will be published or saved' : 'live run');
-  requireEnv('CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_UPLOAD_PRESET');
   if (!dryRun) {
     requireEnv('IG_USER_ID', 'IG_ACCESS_TOKEN');
     if (!env('GROQ_API_KEY') && !env('GEMINI_API_KEY')) {
@@ -36,7 +35,14 @@ async function main() {
   } else {
     throw new Error('Missing required environment variable: FIREBASE_SERVICE_ACCOUNT');
   }
-  const product = pickProduct(products, env('POST_PRODUCT_ID'));
+  const forcedId = env('POST_PRODUCT_ID');
+  const catalogImages = loadCatalogImageUrls();
+  const generateFresh = Boolean(
+    env('CLOUDINARY_CLOUD_NAME') && env('CLOUDINARY_UPLOAD_PRESET')
+      && (env('HF_TOKEN') || env('POLLINATIONS_API_KEY')),
+  );
+  const eligibleProducts = generateFresh || forcedId ? products : products.filter((p) => catalogImages[p.id]);
+  const product = pickProduct(eligibleProducts, forcedId);
   log('pick', `${product.name} (${product.id})`);
 
   // b. caption and hashtags
@@ -48,22 +54,36 @@ async function main() {
   log('caption', `source=${post.source}, ${finalText.length} characters`);
 
   // c. image
-  const img = await generateSceneImage(product);
-  const uploaded = await uploadImage({ ...img, publicId: socialPublicId(product.id) });
-  log('cloudinary', `uploaded ${uploaded.publicId}`);
-  const size = await verifyDeliveryUrl(uploaded.deliveryUrl);
-  log('cloudinary', `delivery URL ok (${Math.round(size / 1024)} KB JPEG)`);
+  let imageUrl;
+  if (generateFresh) {
+    try {
+      const img = await generateSceneImage(product);
+      const uploaded = await uploadImage({ ...img, publicId: socialPublicId(product.id) });
+      const size = await verifyDeliveryUrl(uploaded.deliveryUrl);
+      log('cloudinary', `uploaded ${uploaded.publicId} (${Math.round(size / 1024)} KB JPEG)`);
+      imageUrl = uploaded.deliveryUrl;
+    } catch (err) {
+      if (!catalogImages[product.id]) throw err;
+      log('image', `New image unavailable: ${err.message}`);
+    }
+  }
+  if (!imageUrl) {
+    imageUrl = catalogImages[product.id];
+    if (!imageUrl) throw new Error('This product needs an AI catalog image or a configured image provider and Cloudinary');
+    const size = await verifyDeliveryUrl(imageUrl);
+    log('image', `Using the pre-generated AI catalog JPEG (${Math.round(size / 1024)} KB)`);
+  }
 
   if (dryRun) {
     console.log('\n----- CAPTION -----\n' + post.caption);
     console.log('\n----- HASHTAGS -----\n' + post.hashtags.join(' '));
-    console.log('\n----- IMAGE URL -----\n' + uploaded.deliveryUrl + '\n');
+    console.log('\n----- IMAGE URL -----\n' + imageUrl + '\n');
     log('done', 'dry run finished, skipped publish and Firestore write');
     return;
   }
 
   // d. publish
-  const igMediaId = await publishPhoto({ imageUrl: uploaded.deliveryUrl, caption: finalText });
+  const igMediaId = await publishPhoto({ imageUrl, caption: finalText });
 
   // e. record
   try {
@@ -71,7 +91,7 @@ async function main() {
       product,
       caption: post.caption,
       hashtags: post.hashtags,
-      imageUrl: uploaded.deliveryUrl,
+      imageUrl,
       igMediaId,
     });
   } catch (err) {

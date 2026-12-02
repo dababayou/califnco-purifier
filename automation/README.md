@@ -15,7 +15,7 @@ Two scripts in Node ES modules. The workflow uses Node 24.
 
 1. Pick the product with the oldest `lastPostedAt` (never posted counts as oldest, ties go to the lowest `sortIndex`). `POST_PRODUCT_ID` forces one.
 2. Caption and hashtags: Groq, then Gemini. A dry run can use a template to check the remaining steps.
-3. Image: Hugging Face if `HF_TOKEN` is set, otherwise Pollinations with `POLLINATIONS_API_KEY`. Uploaded to Cloudinary as `social/<productId>-<yyyymmdd>` and delivered as a 1080x1080 JPEG through a URL transformation.
+3. Image: Hugging Face or Pollinations can generate a fresh scene for a Cloudinary upload and JPEG delivery. The workflow can also use the selected product's AI-generated catalog JPEG from `data/images.json`. Without an image provider and Cloudinary, it rotates through products that already have these images.
 4. Publish with the Instagram Graph API: create container, poll `status_code` every 3 seconds (up to 2 minutes), then `media_publish`.
 5. Write `socialPosts/{id}` and set `products/{id}.lastPostedAt`.
 
@@ -67,8 +67,8 @@ Repository, Settings, Secrets and variables, Actions, New repository secret.
 | Secret | Required | What |
 | --- | --- | --- |
 | `FIREBASE_SERVICE_ACCOUNT` | yes | Whole service account JSON |
-| `CLOUDINARY_CLOUD_NAME` | yes | Cloudinary cloud name |
-| `CLOUDINARY_UPLOAD_PRESET` | yes | Unsigned preset name |
+| `CLOUDINARY_CLOUD_NAME` | for fresh images | Cloudinary cloud name |
+| `CLOUDINARY_UPLOAD_PRESET` | for fresh images | Unsigned preset name |
 | `IG_USER_ID` | yes | Instagram business account id |
 | `IG_ACCESS_TOKEN` | yes | Page token or long-lived token |
 | `GROQ_API_KEY` | one caption provider | Key from console.groq.com |
@@ -91,7 +91,7 @@ cd automation
 npm install
 npm test                      # offline checks
 cp .env.example .env          # fill it in
-node post-daily.mjs --dry-run # caption + image + Cloudinary upload, no post, no Firestore write
+node post-daily.mjs --dry-run # caption and public JPEG check, no post or Firestore write
 ```
 
 Without `FIREBASE_SERVICE_ACCOUNT` a dry run falls back to `data/products.json` to pick a product.

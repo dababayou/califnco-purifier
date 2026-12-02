@@ -32,6 +32,11 @@ export function buildScenePrompt(product) {
   );
 }
 
+export function loadCatalogImageUrls() {
+  const file = path.resolve(AUTOMATION_DIR, '..', 'data', 'images.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+}
+
 const HF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
 async function requestImage(provider, prompt, seed) {
