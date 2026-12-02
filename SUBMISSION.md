@@ -28,18 +28,18 @@ https://califnco-purifier-admin.vercel.app
 Add the demo admin credentials from your local `tools/.env.demo` in the private form notes if the form allows it.
 
 **8. AI automation recording link**
-Dry-run recording: https://califnco-purifier-admin.vercel.app/demo/AquaNova-Instagram-Dry-Run.mp4
+https://califnco-purifier-admin.vercel.app/demo/AquaNova-Instagram-Live.mp4
 
-Verified GitHub Actions run: https://github.com/dababayou/califnco-purifier/actions/runs/46933918367
+Published Instagram post: https://www.instagram.com/p/DgdKnNUiS0F/
 
-[Add the live Instagram post and live workflow recording links after publishing.]
+Successful GitHub Actions run: https://github.com/dababayou/califnco-purifier/actions/runs/46936039249
 
 **9. WhatsApp Status bonus link (optional)**
 [Link, only if WAHA actually posted a status. Leave empty otherwise.]
 
 **10. Alternative tools used and reason**
 - GitHub Actions cron plus a Node script instead of n8n or Make: free, runs daily without any machine switched on, and the workflow is reviewable code.
-- The verified dry run uses Gemini 3.5 Flash-Lite for a fresh caption and hashtags and an AI-generated catalog JPEG from the public repository. A configured Hugging Face or Pollinations provider and Cloudinary can generate and host a fresh image per run.
+- The live workflow used Gemini 3.5 Flash-Lite to generate the caption and hashtags and published an AI-generated catalog JPEG from the public repository. A configured Hugging Face or Pollinations provider and Cloudinary can generate and host a fresh image per run.
 - Vercel serverless function (`/api/notify`) instead of Firebase Cloud Functions: Cloud Functions need the paid Blaze plan, and it keeps the EmailJS and TextBee keys off the device.
 - Firestore as the product source for the automation instead of Google Sheets: one catalog for the app and the poster, no extra Google API setup.
 - GitHub-hosted JPEGs for the Android catalog: reviewers can access the same repository assets without a separate image-hosting account.

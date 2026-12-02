@@ -25,6 +25,14 @@ Any failure exits with a non-zero code, so the Action shows red. If Instagram su
 
 ### 1. Meta app and Instagram account
 
+#### Unified Login
+
+1. Connect a business portfolio you control to the Meta app. Open **Instagram → API setup with Unified login → Generate access tokens**.
+2. Add the professional Instagram account as an Instagram Tester. Accept the invitation in Instagram's **Apps and websites → Tester Invites**, then generate a token. Give the app `instagram_basic` and `instagram_content_publish` for publishing.
+3. Use `GET /me/assigned_instagram_accounts?fields=id,username` to find the numeric `IG_USER_ID`. Set `GRAPH_HOST=https://graph.facebook.com` and `GRAPH_VERSION=v27.0` for this setup. [Meta Unified Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)
+
+#### Facebook Login with a linked Page
+
 1. The Instagram account must be a **Professional** account (Business or Creator). In the Instagram app: Settings, Account type and tools, Switch to professional account.
 2. Link it to a Facebook Page: Facebook Page settings, Linked accounts, Instagram.
 3. Go to developers.facebook.com, My Apps, Create app. Choose the Business type and add the **Instagram Graph API** product (use cases may be named differently as Meta changes the UI).
@@ -32,7 +40,7 @@ Any failure exits with a non-zero code, so the Action shows red. If Instagram su
 5. Find the Instagram user id: call `GET /me/accounts` to get the Page id, then `GET /{page-id}?fields=instagram_business_account`. The `id` inside it is `IG_USER_ID`.
 6. While the app is in Development mode it works for the app admins and testers, which is enough for a take-home project. App Review is not needed for your own account.
 
-### 2. Long-lived token (60 days)
+### 2. Token renewal for Page-linked Facebook Login
 
 The Explorer token lasts about an hour. Exchange it for a long-lived user token (about 60 days):
 
@@ -70,7 +78,7 @@ Repository, Settings, Secrets and variables, Actions, New repository secret.
 | `CLOUDINARY_CLOUD_NAME` | for fresh images | Cloudinary cloud name |
 | `CLOUDINARY_UPLOAD_PRESET` | for fresh images | Unsigned preset name |
 | `IG_USER_ID` | yes | Instagram business account id |
-| `IG_ACCESS_TOKEN` | yes | Page token or long-lived token |
+| `IG_ACCESS_TOKEN` | yes | Token for the selected Meta login setup |
 | `GROQ_API_KEY` | one caption provider | Key from console.groq.com |
 | `GROQ_MODEL` | no | Default `llama-3.3-70b-versatile` |
 | `GEMINI_API_KEY` | one caption provider | Gemini API key |
