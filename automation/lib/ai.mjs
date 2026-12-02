@@ -1,6 +1,5 @@
-// Caption and hashtag generation. Groq first, Gemini second, deterministic template last,
-// so the daily workflow never fails because of an LLM outage or a missing key.
-import { env, log, stripLongDashes } from './env.mjs';
+// Caption and hashtag generation. Groq first, Gemini second, with a template for dry runs.
+import { env, log, stripLongDashes, withRetry } from './env.mjs';
 
 export const MAX_CAPTION_CHARS = 2200; // Instagram limit
 export const MAX_HASHTAGS = 5;
@@ -140,12 +139,19 @@ export function buildLlmPrompt(product) {
 // ---------- providers ----------
 
 async function postJson(url, { headers = {}, body, timeoutMs = 30000 }) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const res = await withRetry('caption request', async () => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (response.status === 429 || response.status >= 500) {
+      await response.body?.cancel();
+      throw new Error(`HTTP ${response.status} from caption provider`);
+    }
+    return response;
+  }, { attempts: 4, baseMs: 4000 });
   const text = await res.text();
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
   return JSON.parse(text);
