@@ -1,0 +1,17 @@
+{
+  "name": "califnco-purifier-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily Instagram poster and WAHA WhatsApp Status script",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "post": "node post-daily.mjs",
+    "post:dry": "node post-daily.mjs --dry-run",
+    "waha": "node waha-status.mjs",
+    "test": "node test-offline.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

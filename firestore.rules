@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return hasProfile() && userDoc().role == 'admin';
+    }
+
+    function isApprovedDealer() {
+      return hasProfile() && userDoc().role == 'dealer' && userDoc().dealerStatus == 'approved';
+    }
+
+    function canOrder() {
+      return hasProfile() && (userDoc().role == 'customer' || isApprovedDealer());
+    }
+
+    // Profiles. Users cannot promote themselves: role and dealerStatus are locked after creation.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['customer', 'dealer']
+        && (request.resource.data.role == 'dealer'
+              ? request.resource.data.dealerStatus == 'pending'
+              : request.resource.data.dealerStatus == 'none');
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'dealerStatus', 'uid']));
+      allow delete: if false;
+    }
+
+    // Retail catalog is readable by any signed in user.
+    match /products/{productId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Wholesale prices live in their own collection so a customer can never read them.
+    match /wholesale/{productId} {
+      allow read: if isApprovedDealer() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if canOrder()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.role == userDoc().role
+        && request.resource.data.status == 'placed';
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /services/{serviceId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if hasProfile()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'open';
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /socialPosts/{postId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

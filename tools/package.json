@@ -1,0 +1,17 @@
+{
+  "name": "califnco-purifier-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One-off tools: generate product images, seed Firestore, create the admin user",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "images": "node generate-images.mjs",
+    "seed": "node seed.mjs",
+    "admin": "node create-admin.mjs",
+    "test": "node test-offline.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}
