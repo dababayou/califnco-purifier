@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Device from 'expo-device';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -17,7 +18,8 @@ Notifications.setNotificationHandler({
 /** Asks for permission, reads the native FCM token and stores it on the user profile. */
 export async function registerForPush(uid: string): Promise<void> {
   try {
-    if (!Device.isDevice) return;
+    if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return;
+    if (Platform.OS !== 'android' && !Device.isDevice) return;
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Order and service updates',

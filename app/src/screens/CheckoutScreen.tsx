@@ -35,8 +35,10 @@ export default function CheckoutScreen() {
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
   const [phone, setPhone] = useState(profile?.phone ?? '');
-  const razorpayEnabled = Boolean(config.apiBaseUrl && config.razorpayKey.startsWith('rzp_test_'));
-  const [method, setMethod] = useState<'razorpay' | 'cod'>(razorpayEnabled ? 'razorpay' : 'cod');
+  const razorpayEnabled = Boolean(config.apiBaseUrl);
+  const [method, setMethod] = useState<'razorpay' | 'cod'>(
+    razorpayEnabled && config.razorpayKey.startsWith('rzp_test_') ? 'razorpay' : 'cod',
+  );
   const [session, setSession] = useState<PaymentSession | null>(null);
   const [proof, setProof] = useState<PaymentProof | null>(null);
   const [placing, setPlacing] = useState(false);

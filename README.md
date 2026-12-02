@@ -25,7 +25,7 @@ E-commerce water purifier system: an Android app for Customers and Dealers, a we
    node seed.mjs                 # products + wholesale prices into Firestore
    node create-admin.mjs you@example.com StrongPassword123 "Your Name"
    ```
-6. **Deploy the admin panel**: import the repo on Vercel with root directory `admin`. Set the env vars listed in `admin/.env.example` plus `FIREBASE_SERVICE_ACCOUNT`, `EMAILJS_*` and `TEXTBEE_*` (full list in `ARCHITECTURE.md`). Note the live URL.
+6. **Deploy the admin panel**: import the repo on Vercel with root directory `admin`. Set the env vars in `admin/.env.example` and `NODE_OPTIONS=--experimental-require-module` so the Firebase Admin dependencies can load in the Node runtime. Note the live URL.
 7. **Build the APK** after Firebase and Vercel are ready. In GitHub Actions, add the app's public Firebase settings as repository variables using the names in `.github/workflows/android-apk.yml` and store the Android config as the `GOOGLE_SERVICES_JSON` secret. Run **Android APK** and download `AquaNova-Android`. For a local build with Android Studio, fill in `app/.env`, run `npx expo prebuild --platform android --no-install` from `app/` and run `gradlew :app:assembleRelease` from `app/android/`. Upload the APK to Google Drive with "Anyone with the link can view".
 8. **Instagram automation**: follow `automation/README.md` (Meta app, long-lived token, GitHub secrets). Run `node post-daily.mjs --dry-run` locally first, then trigger the workflow from the Actions tab for the recording.
 9. **Bonus**: WhatsApp Status with WAHA, see `automation/README.md`.
