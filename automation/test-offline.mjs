@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  normaliseHashtags, templateCaption, buildFinalText, parseJsonLoose, cleanModelAnswer, generatePost,
+  MAX_HASHTAGS, normaliseHashtags, templateCaption, buildFinalText, parseJsonLoose, cleanModelAnswer, generatePost,
 } from './lib/ai.mjs';
 import { buildDeliveryUrl, socialPublicId, dateStamp } from './lib/cloudinary.mjs';
 import { pickProduct, toMillis, loadLocalProducts } from './lib/firebase.mjs';
@@ -26,7 +26,7 @@ await test('normaliseHashtags strips, adds one hash, dedupes and caps', () => {
   ]);
   assert.deepEqual(normaliseHashtags('#a, #b #c'), ['#a', '#b', '#c']);
   const many = Array.from({ length: 30 }, (_, i) => `tag${i}`);
-  assert.equal(normaliseHashtags(many).length, 15);
+  assert.equal(normaliseHashtags(many).length, MAX_HASHTAGS);
   assert.deepEqual(normaliseHashtags(null), []);
 });
 
@@ -36,7 +36,7 @@ await test('templateCaption is deterministic and sane', () => {
   assert.deepEqual(a, templateCaption(p));
   assert.match(a.caption, /AquaNova Pure RO 7L/);
   assert.match(a.caption, /Download our app/);
-  assert.ok(a.hashtags.length >= 10 && a.hashtags.length <= 12);
+  assert.equal(a.hashtags.length, MAX_HASHTAGS);
   assert.ok(a.hashtags.every((t) => /^#[\p{L}\p{N}_]+$/u.test(t)));
   assert.ok(!/(Rs\.?|₹)\s?\d/.test(a.caption), 'no price in caption');
   assert.ok(templateCaption({ name: 'X', category: 'Unknown', description: '' }).caption.length > 20);

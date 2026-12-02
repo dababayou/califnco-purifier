@@ -17,7 +17,9 @@ https://github.com/dababayou/califnco-purifier
 [Link to the recording that shows: Customer order, Dealer wholesale pricing, Admin portal, and the app, admin and Firestore staying in sync]
 
 **7. Admin panel URL (live Vercel link)**
-[https://YOUR-ADMIN.vercel.app] Add demo admin credentials in the notes if the form allows it.
+https://califnco-purifier-admin.vercel.app
+
+Add the demo admin credentials from your local `tools/.env.demo` in the private form notes if the form allows it.
 
 **8. AI automation recording link**
 [Link to a recording of the GitHub Actions run (trigger "Run workflow"), the generated caption and image, and the live Instagram post]
@@ -30,6 +32,7 @@ https://github.com/dababayou/califnco-purifier
 - [Name the image provider that successfully generated the Instagram asset. Pollinations and Hugging Face both require credentials for this workflow.]
 - Vercel serverless function (`/api/notify`) instead of Firebase Cloud Functions: Cloud Functions need the paid Blaze plan, and it keeps the EmailJS and TextBee keys off the device.
 - Firestore as the product source for the automation instead of Google Sheets: one catalog for the app and the poster, no extra Google API setup.
+- GitHub-hosted JPEGs for the Android catalog: reviewers can access the same repository assets without a separate image-hosting account.
 - Leaflet with OpenStreetMap tiles and Nominatim search for maps and addresses (as suggested, no card needed).
 
 **11. Approach and notes (2 to 3 lines)**

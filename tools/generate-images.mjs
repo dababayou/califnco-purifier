@@ -6,6 +6,7 @@
 //                            [--provider pollinations|hf] [--dry-run]
 import { writeFileSync, renameSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { InferenceClient } from '@huggingface/inference';
 import { IMAGES_FILE, loadProducts, loadImages, buildPrompt, sleep } from './lib.mjs';
 
 const PAUSE_MS = 3000;
@@ -39,15 +40,26 @@ function chooseProvider(args) {
   return process.env.HF_TOKEN ? 'hf' : 'pollinations';
 }
 
-// Hugging Face inference URLs change over time. The default below may stop working, so it can be
-// overridden with HF_IMAGE_URL without touching the code.
-const DEFAULT_HF_URL = 'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell';
+const HF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
 async function requestImage(provider, prompt, seed) {
   let res;
   if (provider === 'hf') {
     if (!process.env.HF_TOKEN) throw new Error('HF_TOKEN is not set');
-    res = await fetch(process.env.HF_IMAGE_URL || DEFAULT_HF_URL, {
+    const endpoint = process.env.HF_IMAGE_URL;
+    if (!endpoint) {
+      const client = new InferenceClient(process.env.HF_TOKEN);
+      const image = await client.textToImage(
+        { model: HF_MODEL, provider: 'fal-ai', inputs: prompt, parameters: { width: 1024, height: 1024, seed } },
+        { signal: AbortSignal.timeout(180000) },
+      );
+      const buffer = Buffer.from(await image.arrayBuffer());
+      if (!image.type.startsWith('image/') || buffer.length < 2000) {
+        throw new Error('Hugging Face did not return a usable image');
+      }
+      return { buffer, contentType: image.type.split(';')[0] };
+    }
+    res = await fetch(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${process.env.HF_TOKEN}`,

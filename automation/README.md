@@ -1,6 +1,6 @@
 # automation
 
-Two scripts, plain Node ES modules, one dependency (`firebase-admin`). The workflow uses Node 24.
+Two scripts in Node ES modules. The workflow uses Node 24.
 
 - `post-daily.mjs`: picks a product, writes a caption, generates a lifestyle image and posts it to Instagram. Runs every day from GitHub Actions.
 - `waha-status.mjs`: the WhatsApp Status bonus. Re-posts the latest Instagram post as a WhatsApp Status through a local WAHA container.
@@ -75,7 +75,7 @@ Repository, Settings, Secrets and variables, Actions, New repository secret.
 | `GROQ_MODEL` | no | Default `llama-3.3-70b-versatile` |
 | `GEMINI_API_KEY` | one caption provider | Gemini API key |
 | `POLLINATIONS_API_KEY` | one image provider | Key from enter.pollinations.ai |
-| `HF_TOKEN` | one image provider | Use Hugging Face with a compatible image endpoint |
+| `HF_TOKEN` | one image provider | Fine-grained token with permission to call Inference Providers |
 | `GRAPH_VERSION` | no | Default `v25.0` |
 
 Empty or missing optional secrets are fine, the script treats an empty value as unset.
@@ -134,4 +134,4 @@ This runs on your own machine, not on GitHub, because WAHA needs a linked WhatsA
 
 - The image prompt uses the `visual` text from `data/products.json` (Firestore products do not store it). The workflow checks out the whole repo, so the file is available.
 - Re-running on the same day for the same product reuses the same Cloudinary public id (`social/<id>-<yyyymmdd>`).
-- The Hugging Face URL can change. Override it with `HF_IMAGE_URL`.
+- Hugging Face serves FLUX.1-schnell through fal-ai. Set `HF_IMAGE_URL` only to use a compatible custom endpoint.

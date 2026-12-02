@@ -3,7 +3,7 @@
 import { env, log, stripLongDashes } from './env.mjs';
 
 export const MAX_CAPTION_CHARS = 2200; // Instagram limit
-export const MAX_HASHTAGS = 15;
+export const MAX_HASHTAGS = 5;
 
 // ---------- pure helpers (covered by test-offline.mjs) ----------
 
@@ -71,6 +71,8 @@ export function templateCaption(product) {
     'Download our app to see the full range and order today.',
   ].filter((l) => l !== null);
   const tags = normaliseHashtags([
+    ...(CATEGORY_TAGS[product.category] || []),
+    'AquaNova',
     'WaterPurifier',
     'PureWater',
     'HealthyLiving',
@@ -79,9 +81,7 @@ export function templateCaption(product) {
     'HomeEssentials',
     'IndianHomes',
     'KitchenEssentials',
-    'AquaNova',
-    ...(CATEGORY_TAGS[product.category] || []),
-  ], 12);
+  ]);
   return { caption: stripLongDashes(lines.join('\n')), hashtags: tags };
 }
 
@@ -131,7 +131,7 @@ export function buildLlmPrompt(product) {
     '- Do not mention any price, discount or offer.',
     '- Do not put hashtags inside the caption. Do not use long dashes.',
     '- You may use a few emojis.',
-    '- Give 10 to 12 relevant hashtags.',
+    '- Give 5 relevant hashtags.',
     '',
     'Reply with JSON only, in exactly this shape: {"caption": string, "hashtags": string[]}',
   ].join('\n');
@@ -172,7 +172,7 @@ async function askGroq(prompt) {
 async function askGemini(prompt) {
   const key = env('GEMINI_API_KEY');
   if (!key) throw new Error('GEMINI_API_KEY not set');
-  const model = env('GEMINI_MODEL', 'gemini-2.5-flash');
+  const model = env('GEMINI_MODEL', 'gemini-3.5-flash-lite');
   const json = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     headers: { 'x-goog-api-key': key }, // header instead of ?key= so the key never shows in logs
     body: {

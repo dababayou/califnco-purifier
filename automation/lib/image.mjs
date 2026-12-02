@@ -1,6 +1,7 @@
 // Marketing scene image generation. Hugging Face when HF_TOKEN is set, otherwise Pollinations.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { InferenceClient } from '@huggingface/inference';
 import { AUTOMATION_DIR, env, log, withRetry } from './env.mjs';
 
 // Same slug rule as tools/lib.mjs, which defines the product document id.
@@ -31,13 +32,25 @@ export function buildScenePrompt(product) {
   );
 }
 
-// The Hugging Face URL may change over time, so it can be overridden with HF_IMAGE_URL.
-const DEFAULT_HF_URL = 'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell';
+const HF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
 async function requestImage(provider, prompt, seed) {
   let res;
   if (provider === 'hf') {
-    res = await fetch(env('HF_IMAGE_URL', DEFAULT_HF_URL), {
+    const endpoint = env('HF_IMAGE_URL');
+    if (!endpoint) {
+      const client = new InferenceClient(env('HF_TOKEN'));
+      const image = await client.textToImage(
+        { model: HF_MODEL, provider: 'fal-ai', inputs: prompt, parameters: { width: 1024, height: 1024, seed } },
+        { signal: AbortSignal.timeout(180000) },
+      );
+      const buffer = Buffer.from(await image.arrayBuffer());
+      if (!image.type.startsWith('image/') || buffer.length < 2000) {
+        throw new Error('Hugging Face did not return a usable image');
+      }
+      return { buffer, contentType: image.type.split(';')[0] };
+    }
+    res = await fetch(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env('HF_TOKEN')}`,
